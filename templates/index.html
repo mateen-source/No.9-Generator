@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Declaration Data Entry - SORAM</title>
+    <link rel="icon" href="data:,">
+
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.js"></script>
+
+    <style>
+        /* CSS styles wahi rakhe hain jo aapke code mein the */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #f0f4f8; }
+        .container { background: #fff; padding: 40px; border-radius: 12px; max-width: 1000px; margin: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); }
+        h2 { text-align: center; color: #1a237e; }
+        h3 { color: #303f9f; border-bottom: 2px solid #e0e7ff; padding-bottom: 8px; margin-top: 30px; }
+        label { display: block; margin-top: 15px; font-weight: 500; color: #455a64; }
+        input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;}
+        .two-col { display: flex; flex-wrap: wrap; gap: 20px; }
+        .two-col > div { flex: 1; min-width: 250px; }
+        .main-submit-button { background-color: #43a047; color: #fff; padding: 15px; border: none; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 25px; font-size: 16px; font-weight: 600; }
+        .main-submit-button:hover { background-color: #388e3c; }
+        .product-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .product-table th, .product-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .product-table th { background-color: #303f9f; color: white; }
+        .total-row { font-weight: bold; background-color: #e8eaf6; }
+        .preview-button-group { display: flex; justify-content: center; gap: 20px; margin-top: 20px; flex-wrap: wrap; }
+        .edit-button, .confirm-button { padding: 12px 25px; border-radius: 8px; cursor: pointer; color: white; font-weight: 600; border: none; }
+        .edit-button { background-color: #303f9f; }
+        .confirm-button { background-color: #e53935; }
+        table.preview-table td, table.preview-table th { padding: 8px; }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div id="formStage">
+        <h2>➕ New Declaration Data Entry Form</h2>
+        <form id="dataForm">
+            <div class="two-col">
+                <div>
+                    <label for="declarationDate">Numéro Déclaration DATE:</label>
+                    <input type="date" id="declarationDate" name="Declaration_Date">
+                </div>
+                <div>
+                    <label for="registrationDate">Numéro d’enregistrement Date:</label>
+                    <input type="date" id="registrationDate" name="Registration_Date">
+                </div>
+            </div>
+
+            <h3>Ship and Container Details</h3>
+            <div class="two-col">
+                <div>
+                    <label for="diftzCode">DIFTZ:</label>
+                    <input type="text" id="diftzCode" placeholder="Enter DIFTZ code">
+                </div>
+                <div>
+                    <label for="containerNo">N° conteneur:</label>
+                    <input type="text" id="containerNo" placeholder="Enter Container Number/Size">
+                </div>
+            </div>
+
+            <label for="boatName">Bateau:</label>
+            <input type="text" id="boatName" placeholder="Enter Ship Name">
+
+            <div class="two-col">
+                <div>
+                    <label for="voyageNo">N° voyage:</label>
+                    <input type="text" id="voyageNo" placeholder="Enter Voyage Number">
+                </div>
+                <div>
+                    <label for="blNumber">N° B/L:</label>
+                    <input type="text" id="blNumber" placeholder="Enter B/L Number">
+                </div>
+            </div>
+
+            <h3>Product Details</h3>
+            <div class="two-col">
+                <div>
+                    <label for="productCount">Number of Product Lines (1–8):</label>
+                    <select id="productCount">
+                        <option>1</option><option>2</option><option>3</option>
+                        <option>4</option><option>5</option><option>6</option>
+                        <option>7</option><option>8</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="quantityUnit">Quantity Unit:</label>
+                    <input type="text" id="quantityUnit" value="BAGS" oninput="updateProductTableUnits()">
+                </div>
+            </div>
+
+            <div id="productEntryArea"></div>
+
+            <h3>Exit and Destination</h3>
+            <div class="two-col">
+                <div>
+                    <label for="exitPoint">Point Sortie:</label>
+                    <input type="text" id="exitPoint" placeholder="Enter Exit Point">
+                </div>
+                <div>
+                    <label for="destination">Destination:</label>
+                    <input type="text" id="destination" placeholder="Enter Destination Code">
+                </div>
+            </div>
+
+            <button type="button" class="main-submit-button" onclick="showPreview()">Review & Preview Data</button>
+        </form>
+    </div>
+
+    <div id="previewStage" style="display:none;">
+        <h2 style="color:#e53935;">Review and Confirm Data</h2>
+        <div id="previewArea"></div>
+        <div class="preview-button-group">
+            <button type="button" class="edit-button" onclick="hidePreview()">⬅️ Edit Form</button>
+            <button type="button" class="confirm-button" onclick="promptAndGenerate()">✅ Confirm & Generate Word File</button>
+        </div>
+        <div id="previewMessage" style="margin-top:20px;text-align:center;"></div>
+    </div>
+</div>
+
+<script>
+let finalPayload = {};
+
+function promptAndGenerate() {
+    finalPayload = collectFormData();
+    
+    // Filename is primarily determined by Python server, but client needs a placeholder
+    const dateRaw = document.getElementById('declarationDate').value;
+    const datePart = dateRaw ? dateRaw.replace(/-/g, '').substring(2) : 'DATE_REQUIRED';
+    const defaultName = `DECLARATION_${finalPayload.BL_Number || 'BL_REQUIRED'}_${datePart}.docx`;
+    
+    const fileName = prompt("Enter Word file name:", defaultName);
+    if (!fileName) return;
+    
+    // Pass the actual Word file generation responsibility to the new function
+    generateWordFile(fileName.endsWith('.docx') ? fileName : fileName + '.docx');
+}
+
+// 🟢 NEW FUNCTION: Send data to Python server
+function generateWordFile(outputFileName) {
+    const msg = document.getElementById('previewMessage');
+    msg.textContent = `⏳ Generating ${outputFileName} on server...`;
+
+    // Data is sent as JSON to the Python Flask server
+    fetch('/generate-word', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(finalPayload),
+    })
+    .then(response => {
+        if (response.ok) {
+            // Server will send a file stream which we save
+            // Filename is retrieved from the server, but we use client-side name for safety
+            return response.blob();
+        } else {
+            // Read error message from server
+            return response.json().then(err => {
+                msg.textContent = `❌ Server Error: ${err.error}`;
+                console.error("Server Error:", err.error);
+                throw new Error(err.error);
+            });
+        }
+    })
+    .then(blob => {
+        // Use FileSaver.js to save the file received from the server
+        saveAs(blob, outputFileName);
+        msg.textContent = `✅ SUCCESS! ${outputFileName} has been generated and downloaded.`;
+    })
+    .catch(error => {
+        if (msg.textContent.startsWith('⏳')) {
+             msg.textContent = `❌ Network Error or Unknown Server Issue. Check console.`;
+        }
+    });
+}
+
+function generateProductTable(count) {
+    const container = document.getElementById('productEntryArea');
+    const unit = document.getElementById('quantityUnit').value || 'BAGS';
+    let html = '<table class="product-table"><thead><tr><th>Nomenclature</th><th>Description</th><th>Quantity</th><th>Weight (KGS)</th><th>Value (DJF)</th></tr></thead><tbody>';
+    for (let i = 1; i <= count; i++) {
+        html += `<tr class="product-row">
+            <td><input type="text" name="Item_Nomenclature_${i}"></td>
+            <td><input type="text" name="Item_Description_${i}"></td>
+            <td><input type="number" name="Item_Quantity_${i}" min="0"></td>
+            <td><input type="number" name="Item_Weight_${i}" min="0"></td>
+            <td><input type="number" name="Item_Value_${i}" min="0" step="0.01"></td>
+        </tr>`;
+    }
+    html += `<tr class="total-row"><td colspan="2">TOTAL</td>
+        <td id="displayTotalQuantity">0 ${unit}</td>
+        <td id="displayTotalWeight">0 KGS</td>
+        <td id="displayTotalValue">0.00 DJF</td></tr></tbody></table>`;
+    container.innerHTML = html;
+    document.querySelectorAll('.product-row input').forEach(i => i.addEventListener('input', updateTotal));
+    updateTotal();
+}
+
+function updateProductTableUnits() { updateTotal(); }
+
+function updateTotal() {
+    let totalQ = 0, totalW = 0, totalV = 0;
+    const unit = document.getElementById('quantityUnit').value;
+    document.querySelectorAll('.product-row').forEach((r, idx) => {
+        totalQ += parseFloat(r.querySelector(`[name="Item_Quantity_${idx+1}"]`)?.value) || 0;
+        totalW += parseFloat(r.querySelector(`[name="Item_Weight_${idx+1}"]`)?.value) || 0;
+        totalV += parseFloat(r.querySelector(`[name="Item_Value_${idx+1}"]`)?.value) || 0;
+    });
+    document.getElementById('displayTotalQuantity').textContent = `${totalQ.toFixed(0)} ${unit}`;
+    document.getElementById('displayTotalWeight').textContent = `${totalW.toFixed(0)} KGS`;
+    document.getElementById('displayTotalValue').textContent = `${totalV.toFixed(2)} DJF`;
+}
+
+function formatDate(d) {
+    if (!d) return '---';
+    const p = d.split('-');
+    return `${p[2]}/${p[1]}/${p[0].slice(2)}`;
+}
+
+// 🟢 Updated to collect raw dates for Python and formatted dates for template/preview
+function collectFormData() {
+    updateTotal();
+    const unit = document.getElementById('quantityUnit').value;
+    const rows = document.querySelectorAll('.product-row');
+    const products = [];
+    
+    // Collect raw dates for Python to format
+    const declarationDateRaw = document.getElementById('declarationDate').value;
+    const registrationDateRaw = document.getElementById('registrationDate').value;
+
+    const totals = {
+        Total_Quantity_Display: document.getElementById('displayTotalQuantity').textContent,
+        Total_Weight_Display: document.getElementById('displayTotalWeight').textContent,
+        Total_Value_Display: document.getElementById('displayTotalValue').textContent
+    };
+
+    rows.forEach((r, i) => {
+        products.push({
+            Nomenclature: r.querySelector(`[name="Item_Nomenclature_${i+1}"]`).value || '---',
+            Description: r.querySelector(`[name="Item_Description_${i+1}"]`).value || '---',
+            // Send formatted strings for direct placement in the template
+            Quantity: `${r.querySelector(`[name="Item_Quantity_${i+1}"]`).value || 0} ${unit}`,
+            POIDS: `${r.querySelector(`[name="Item_Weight_${i+1}"]`).value || 0} KGS`,
+            VALEUR: `${parseFloat(r.querySelector(`[name="Item_Value_${i+1}"]`).value || 0).toFixed(2)} DJF`
+        });
+    });
+
+    return {
+        // Send Raw Dates (for Python's filename logic)
+        Declaration_Date_Raw: declarationDateRaw,
+        Registration_Date_Raw: registrationDateRaw,
+        // Send Formatted Dates (for Template and Preview)
+        Declaration_Date: formatDate(declarationDateRaw),
+        Registration_Date: formatDate(registrationDateRaw),
+
+        DIFTZ_Code: document.getElementById('diftzCode').value || '---',
+        Container_No: document.getElementById('containerNo').value || '---',
+        Boat_Name: document.getElementById('boatName').value || '---',
+        Voyage_No: document.getElementById('voyageNo').value || '---',
+        BL_Number: document.getElementById('blNumber').value || '---',
+        Exit_Point: document.getElementById('exitPoint').value || '---',
+        Destination_Code: document.getElementById('destination').value || '---',
+        Consignee_Code: "SORAM CODE NIF 2014823",
+        ...totals,
+        Products: products
+    };
+}
+
+function generatePreviewHTML(data) {
+    let html = `<h3>General Details</h3><table class="preview-table">`;
+    html += `<tr><th>Déclaration Date</th><td>${data.Declaration_Date}</td></tr>`;
+    html += `<tr><th>Registration Date</th><td>${data.Registration_Date}</td></tr>`;
+    html += `<tr><th>DIFTZ</th><td>${data.DIFTZ_Code}</td></tr>`;
+    html += `<tr><th>Container</th><td>${data.Container_No}</td></tr>`;
+    html += `<tr><th>Bateau</th><td>${data.Boat_Name}</td></tr>`;
+    html += `<tr><th>Voyage</th><td>${data.Voyage_No}</td></tr>`;
+    html += `<tr><th>B/L</th><td>${data.BL_Number}</td></tr>`;
+    html += `<tr><th>Exit Point</th><td>${data.Exit_Point}</td></tr>`;
+    html += `<tr><th>Destination</th><td>${data.Destination_Code}</td></tr>`;
+    html += `</table><h3>Product Details</h3><table class="product-table"><thead><tr>
+        <th>Nomenclature</th><th>Description</th><th>Quantity</th><th>Weight</th><th>Value</th></tr></thead><tbody>`;
+    data.Products.forEach(p => html += `<tr><td>${p.Nomenclature}</td><td>${p.Description}</td><td>${p.Quantity}</td><td>${p.POIDS}</td><td>${p.VALEUR}</td></tr>`);
+    html += `<tr class="total-row"><td colspan="2">TOTAL</td>
+        <td>${data.Total_Quantity_Display}</td>
+        <td>${data.Total_Weight_Display}</td>
+        <td>${data.Total_Value_Display}</td></tr></tbody></table>`;
+    return html;
+}
+
+function showPreview() {
+    finalPayload = collectFormData();
+    document.getElementById('previewArea').innerHTML = generatePreviewHTML(finalPayload);
+    document.getElementById('formStage').style.display = 'none';
+    document.getElementById('previewStage').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hidePreview() {
+    document.getElementById('previewStage').style.display = 'none';
+    document.getElementById('formStage').style.display = 'block';
+    document.getElementById('previewMessage').textContent = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    generateProductTable(parseInt(document.getElementById('productCount').value));
+    document.getElementById('productCount').addEventListener('change', e => generateProductTable(parseInt(e.target.value)));
+});
+</script>
+</body>
+</html>
